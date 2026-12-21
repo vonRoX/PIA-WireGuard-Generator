@@ -281,6 +281,26 @@ describe('reading a response the server refused', () => {
     );
   });
 
+  test('a forged certificate is named as one when LibreSSL reports only the failed signature', async () => {
+    // Word for word from macOS: an authority with the right name and the wrong key.
+    const forged = recordingExec({
+      exitCode: 35,
+      stdOut: '',
+      stdErr: 'curl: (35) LibreSSL/3.3.6: error:04FFF06A:rsa routines:CRYPTO_internal:block type is not 01',
+    });
+    await assert.rejects(
+      new HttpClient(forged).sendExpectingAnyStatus(request),
+      (err) => err.code === ErrorCode.TLS && /certificate could not be verified/i.test(err.message),
+    );
+
+    const reset = recordingExec({ exitCode: 35, stdOut: '', stdErr: 'curl: (35) Recv failure: Connection reset by peer' });
+    await assert.rejects(
+      new HttpClient(reset).sendExpectingAnyStatus(request),
+      (err) => err.code === ErrorCode.TLS && /could not be established/i.test(err.message),
+      'an ordinary handshake failure must not be called an interception',
+    );
+  });
+
   test('and so does a connection that produced no response at all', async () => {
     const empty = recordingExec({ exitCode: 0, stdOut: '', stdErr: '' });
     await assert.rejects(

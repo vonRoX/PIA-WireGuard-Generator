@@ -107,6 +107,8 @@ All notable changes to this project are documented here. The format follows
 - One PIA server refusing a key registration, or the public region list being refused, no longer signs
   the user out. The app read any 401 or 403 as the session ending and deleted a valid token; it now
   asks another server in the region first.
+- On current macOS, a server presenting a forged certificate is again reported as one. The connection
+  was always refused, but the message had become a vague "could not be established".
 - `--diagnose` no longer reports a self-signed **leaf** certificate as something that blocks the
   desktop app. It was written before the question was settled; the `windows-latest` CI leg has
   since proven that genuine Schannel accepts a `CA:FALSE` leaf as its own trust anchor when it is
