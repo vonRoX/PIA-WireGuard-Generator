@@ -9,7 +9,9 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,7 +46,8 @@ describe('the double-click launcher', () => {
 });
 
 describe('the double-click launcher on real Windows', { skip: process.platform !== 'win32' && 'needs cmd.exe' }, () => {
-  const base = mkdtempSync(join(tmpdir(), 'pia-refresh-'));
+  // %TEMP% can be the short 8.3 form (C:\Users\RUNNER~1); PowerShell reports the long one.
+  const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'pia-refresh-')));
   after(() => rmSync(base, { recursive: true, force: true }));
 
   // A folder name with everything cmd.exe likes to trip over.
