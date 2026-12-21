@@ -22,7 +22,7 @@ import { Prefs } from '../resources/js/core/prefs.js';
 import { UnifiConsole, parseConsoleAddress } from '../resources/js/core/unifi.js';
 import { UnifiLink, guessRegion } from '../resources/js/core/unifi-link.js';
 import { nodeCrypto } from '../scripts/unifi-sync/crypto.mjs';
-import { hasOpenssl, memoryStorage, mintSelfSignedLeaf, shellExec, startTlsServer } from './helpers.js';
+import { CONSOLE_ALT_NAMES, hasOpenssl, memoryStorage, mintSelfSignedLeaf, shellExec, startTlsServer } from './helpers.js';
 
 const WINDOWS = process.platform === 'win32';
 const API_KEY = 'a-local-api-key-1234';
@@ -94,7 +94,7 @@ describe('a UniFi console, connected for real', { skip }, () => {
 
   before(async () => {
     dir = mkdtempSync(join(tmpdir(), 'unifi-link-'));
-    leaf = mintSelfSignedLeaf('unifi.local');
+    leaf = mintSelfSignedLeaf('unifi.local', CONSOLE_ALT_NAMES);
     server = await startTlsServer(leaf, (req, body) => {
       const ok = (data) => ({ status: 200, body: JSON.stringify({ meta: { rc: 'ok' }, data }) });
       if (req.headers['x-api-key'] !== API_KEY) return { status: 401, body: '<html>Sign in</html>' };
@@ -128,9 +128,7 @@ describe('a UniFi console, connected for real', { skip }, () => {
   const exec = async (command, options) => {
     if (WINDOWS || !command.includes('powershell.exe')) return shellExec(command, options);
     const ok = (stdOut) => ({ exitCode: 0, stdOut, stdErr: '' });
-    if (command.includes('SslStream')) {
-      return ok(`${new X509Certificate(leaf.cert).raw.toString('base64')} ${Buffer.from('unifi.local').toString('base64')}`);
-    }
+    if (command.includes('SslStream')) return ok(new X509Certificate(leaf.cert).raw.toString('base64'));
     return ok(Buffer.from(Buffer.from(options.stdIn, 'base64').reverse()).toString('base64'));
   };
 

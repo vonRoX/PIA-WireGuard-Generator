@@ -206,6 +206,12 @@ export function mintSelfSignedCertificate(commonName) {
 }
 
 /**
+ * The names a UniFi console's factory certificate carries. `[::1]` really is in
+ * there as a DNS name, and it is the one Windows picks when asked for just one.
+ */
+export const CONSOLE_ALT_NAMES = 'DNS:unifi.local,DNS:localhost,DNS:[::1],IP:127.0.0.1';
+
+/**
  * A self-signed certificate that is **not** a certificate authority.
  *
  * `openssl req -x509` adds `basicConstraints = critical, CA:TRUE` by default,
@@ -223,14 +229,14 @@ export function mintSelfSignedCertificate(commonName) {
  * @param {string} commonName
  * @returns {{dir: string, key: string, cert: string, cleanUp: () => void}}
  */
-export function mintSelfSignedLeaf(commonName) {
+export function mintSelfSignedLeaf(commonName, altNames = `DNS:${commonName}`) {
   const dir = mkdtempSync(join(tmpdir(), 'pia-wg-test-'));
   const path = (name) => join(dir, name);
 
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes',
     '-keyout', path('server.key'), '-out', path('server.crt'),
     '-days', '2', '-subj', `/CN=${commonName}`,
-    '-addext', `subjectAltName=DNS:${commonName}`,
+    '-addext', `subjectAltName=${altNames}`,
     '-addext', 'basicConstraints=critical,CA:FALSE'], { stdio: 'pipe' });
 
   return {

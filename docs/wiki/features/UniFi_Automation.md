@@ -33,6 +33,9 @@ yes that one and here is a key, and then the button. What decided their shape:
 - **The certificate is read, not exported.** Asking a new user to export a PEM is where most would
   stop. The app reads it, shows it, and pins it: trust on first use, as SSH does. Only a certificate
   that signs itself and carries a plain host name is supported.
+- **The names in it are read by the app.** A console's certificate lists several, `[::1]` among them
+  as if it were a DNS name, and that is the one Windows returns when asked for "the" DNS name. Found
+  on the first real UCG Ultra the app met; `core/x509.js` reads the whole list instead.
 - **Regions are guessed, and only when certain.** From the endpoint address, then the title this app
   writes into its files, then the file name. A tunnel nothing matches stays untouched until someone
   picks a region, because it may belong to another provider.

@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { CONSOLE_ALT_NAMES } from '../helpers.js';
 import { test, expect, signIn, curlOk, curlStatus, curlFails, serverListBody, SERVER_LIST } from './fixtures.js';
 
 const API_KEY = 'a-local-api-key-1234';
@@ -35,9 +36,9 @@ let certificate;
 test.beforeAll(() => {
   const dir = mkdtempSync(join(tmpdir(), 'unifi-e2e-'));
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'),
-    '-days', '2', '-subj', '/CN=unifi.local'], { stdio: 'pipe' });
+    '-days', '2', '-subj', '/CN=unifi.local', '-addext', `subjectAltName=${CONSOLE_ALT_NAMES}`], { stdio: 'pipe' });
   const der = readFileSync(join(dir, 'c'), 'utf8').replace(/-----[^-]+-----|\s/g, '');
-  certificate = { exitCode: 0, stdOut: `${der} ${Buffer.from('unifi.local').toString('base64')}`, stdErr: '' };
+  certificate = { exitCode: 0, stdOut: der, stdErr: '' };
   rmSync(dir, { recursive: true, force: true });
 });
 
