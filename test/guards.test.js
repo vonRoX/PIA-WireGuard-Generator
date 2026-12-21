@@ -252,6 +252,13 @@ describe('every asset the markup references exists', () => {
     }
   });
 
+  test('the page names its icon', () => {
+    // Without one the webview asks for /favicon.ico, and Neutralino prints
+    // NE_RS_UNBLDRE to the terminal the app was started from (#12).
+    const html = readFileSync(join(ROOT, 'resources', 'index.html'), 'utf8');
+    assert.match(html, /<link rel="icon" href="[^"]+"/);
+  });
+
   test('the stylesheet\'s font file is present and is a real woff2', () => {
     const font = join(ROOT, 'resources', 'assets', 'fonts', 'inter-latin-variable.woff2');
 

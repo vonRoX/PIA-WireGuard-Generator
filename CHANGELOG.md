@@ -109,6 +109,9 @@ All notable changes to this project are documented here. The format follows
   asks another server in the region first.
 - On current macOS, a server presenting a forged certificate is again reported as one. The connection
   was always refused, but the message had become a vague "could not be established".
+- Started from a Windows command prompt, the app no longer prints `NE_RS_UNBLDRE: Unable to load
+  application resource file /resources/favicon.ico`
+  ([#12](https://github.com/vonRoX/PIA-WireGuard-Generator/issues/12)).
 - `--diagnose` no longer reports a self-signed **leaf** certificate as something that blocks the
   desktop app. It was written before the question was settled; the `windows-latest` CI leg has
   since proven that genuine Schannel accepts a `CA:FALSE` leaf as its own trust anchor when it is
