@@ -3,7 +3,7 @@ title: UniFi Automation
 aliases: [UniFi Sync, Automation, Headless]
 tags: [features, automation, unifi]
 created: "2026-09-02"
-updated: "2026-09-13"
+updated: "2026-12-21"
 sources: []
 status: active
 confidence: medium
@@ -14,6 +14,31 @@ confidence: medium
 Private Internet Access, generate a key pair, register it with a server in a chosen region, and
 write the result straight into a WireGuard **VPN Client** on a UniFi gateway (UCG Ultra, UDM, UDR,
 or a self-hosted Network application). Run it from a timer and the tunnels stop needing you.
+
+The desktop app has a one-click version of the same thing on Windows, described next. It needs no
+Node, no configuration file and no exported certificate, but someone has to press the button.
+
+## From the desktop app
+
+Three screens, in `resources/js/unifi-view.js` over `resources/js/core/unifi-link.js`: which console,
+yes that one and here is a key, and then the button. What decided their shape:
+
+- **An API key, not a password.** With two-factor sign-in on, a console asks for a code at every
+  password sign-in, so a saved password would not work unattended and would be a worse thing to have
+  saved. An API key is made once, works with two-factor on, and can be revoked on its own.
+- **Not SSH.** It means root on the gateway, and there is no supported way to change a VPN Client
+  through it.
+- **The key is not narrow.** UniFi offers no scopes, so it can change anything its administrator
+  can. That is why it is stored encrypted, bound to one certificate, and removable in one click.
+- **The certificate is read, not exported.** Asking a new user to export a PEM is where most would
+  stop. The app reads it, shows it, and pins it: trust on first use, as SSH does. Only a certificate
+  that signs itself and carries a plain host name is supported.
+- **Regions are guessed, and only when certain.** From the endpoint address, then the title this app
+  writes into its files, then the file name. A tunnel nothing matches stays untouched until someone
+  picks a region, because it may belong to another provider.
+
+Known limits: Windows only, since the key needs DPAPI; only the site called `default`; it updates
+tunnels and does not create them.
 
 ## Why the tunnels keep dying
 

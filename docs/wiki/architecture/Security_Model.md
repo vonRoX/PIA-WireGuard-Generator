@@ -40,14 +40,20 @@ which could otherwise inject `--insecure` or a proxy without the app's knowledge
 Enforced by `test/curl.test.js`, which also reproduces the v1 escaping and asserts that it *does*
 execute an injected command — a guard that cannot detect the original bug is not a guard.
 
-### The second command
+### The other commands
 
-Windows has one more: the DPAPI call behind "Remember my password", made through Windows PowerShell
+Windows has a few more. First, the DPAPI call behind "Remember my password", made through Windows PowerShell
 (`resources/js/core/login-vault.js`). It follows the same rule. Two constant commands, one to encrypt
 and one to decrypt, with the value on standard input as base64. PowerShell is named by its full path
 because `cmd.exe` searches the current directory first, and a planted `powershell.exe` beside the app
 would otherwise be handed the password. `test/guards.test.js` pins both commands and the list of files
 that may run anything; `test/login-vault.test.js` runs them against real DPAPI on the Windows CI job.
+
+Second, reading a UniFi console's certificate before it is trusted (`resources/js/core/console-cert.js`),
+because curl cannot hand over a certificate it refuses. The command is constant and the address goes in
+on standard input. Its validation callback records the certificate and always answers "no", so the
+handshake never completes and nothing can be sent. The guards pin that answer, and
+`test/console-cert.test.js` runs the command against a real TLS server on Windows CI.
 
 ## 2. Certificates are verified, and failure is fatal
 
@@ -77,6 +83,16 @@ parsed, before either can be interpolated into the request URL or into curl's co
 `--connect-to` field — pinning already makes a tampered value fail the handshake, but the check
 belongs at the boundary rather than relying on that.
 
+### The UniFi console
+
+A console signs its own certificate, so there is no authority to pin. The app shows the certificate's
+name and fingerprint once, and from then on that certificate is the only one curl accepts
+(`--cacert` with the certificate itself, `--connect-to` with a name it carries). A replaced or
+intercepted console fails the handshake before the API key is sent. The key is sealed together with
+the fingerprint, so editing the stored certificate leaves a key that will not open for it.
+`test/unifi-pinning.test.js` proves the curl half on each platform's TLS library, and
+`test/unifi-link.test.js` the rest.
+
 ### One platform caveat
 
 Windows curl uses Schannel, which performs revocation checking and treats "cannot determine" as
@@ -101,7 +117,8 @@ in the sources.
 |---|---|
 | Password | Sent over TLS in a request body. Never on a command line, cleared from the window after sign-in. Written to disk only on Windows, behind the "Remember my password" opt-in, as DPAPI ciphertext for the current account. Deleted on sign-out. |
 | Session token | In memory by default. Written to storage only behind the "Stay signed in" opt-in, with a recorded issue time; treated as expired after 23 hours and revalidated at startup. Deleted on sign-out. |
-| Private key | Generated locally, never transmitted. Only the public key is sent. |
+| UniFi API key | Windows only. DPAPI ciphertext, sealed with the console's fingerprint. Sent only to that console, never on a command line. Deleted by "Disconnect UniFi", not by signing out of PIA. |
+| Private key | Generated locally, never sent to PIA. "Update UniFi" writes it to the connected console, which needs it to run the tunnel. |
 | Saved `.conf` | Written with owner-only permissions. If the platform refuses, the user is told rather than reassured. |
 
 Upgrading from v1 deletes the token that version stored unconditionally — a one-time sign-out, and

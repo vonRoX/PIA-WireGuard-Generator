@@ -34,6 +34,8 @@ var NL_PATH = '/opt/pia-wireguard-generator';
     if (stdIn.includes('/api/client/v2/token')) return 'token';
     if (stdIn.includes('serverlist.piaservers.net')) return 'serverList';
     if (stdIn.includes('/addKey')) return 'addKey';
+    if (stdIn.includes('/vpn/connections')) return 'unifiStatus';
+    if (stdIn.includes('/rest/networkconf')) return stdIn.includes('request = "PUT"') ? 'unifiWrite' : 'unifiNetworks';
     return 'unknown';
   }
 
@@ -99,6 +101,7 @@ var NL_PATH = '/opt/pia-wireguard-generator';
           });
         }
 
+        if (command.includes('SslStream')) return defer(respond('certificate'));
         if (command.includes('powershell.exe')) return defer(dpapi(command, stdIn));
 
         return defer(respond(classify(stdIn)));

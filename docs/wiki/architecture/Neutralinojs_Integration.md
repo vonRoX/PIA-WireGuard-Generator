@@ -3,7 +3,7 @@ title: Neutralinojs Integration
 aliases: [Neutralino, Wrapper]
 tags: [architecture, neutralino]
 created: "2026-04-18"
-updated: "2026-08-19"
+updated: "2026-12-21"
 sources: []
 status: active
 confidence: high
@@ -32,13 +32,14 @@ filesystem.getJoinedPath  filesystem.remove  filesystem.setPermissions  filesyst
 ## Process execution
 `Neutralino.os.execCommand` runs its argument through the platform shell. Every call is confined to
 `resources/js/platform/neutralino.js`, and the application runs only constants: `curl -q --config -`
-for requests and, on Windows, the two DPAPI commands in `resources/js/core/login-vault.js`. Whatever
-varies is supplied on standard input. [[Security_Model]] explains why.
+for requests and, on Windows, the two DPAPI commands in `resources/js/core/login-vault.js` and the
+certificate read in `resources/js/core/console-cert.js`. Whatever varies is supplied on standard input. [[Security_Model]] explains why.
 
 ## Storage
 `Neutralino.storage` holds preferences under a versioned schema (`resources/js/core/prefs.js`):
 username, chosen region id, pinned regions, DNS choice, and — only behind explicit opt-ins — the
-session token and its issue time, and on Windows the login as DPAPI ciphertext. Reading a key that was never written throws in this API, which the
+session token and its issue time, and on Windows the login as DPAPI ciphertext. A connected UniFi
+console adds its address, certificate and chosen regions, and its API key as DPAPI ciphertext. Reading a key that was never written throws in this API, which the
 adapter treats as "absent" rather than as an error.
 
 The framework writes these as `<NL_PATH>/.storage/<key>.neustorage` — beside the executable, not in a

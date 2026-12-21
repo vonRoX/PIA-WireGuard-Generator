@@ -19,6 +19,7 @@ import { X509Certificate } from 'node:crypto';
 import { PIA_CA_PEM, PIA_CA_SHA256 } from '../resources/js/core/pia-ca.js';
 import { TOKEN_ENDPOINT, SERVER_LIST_ENDPOINT } from '../resources/js/core/pia.js';
 import { PROTECT_COMMAND, UNPROTECT_COMMAND } from '../resources/js/core/login-vault.js';
+import { READ_CERTIFICATE_COMMAND } from '../resources/js/core/console-cert.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_JS = join(ROOT, 'resources', 'js');
@@ -137,6 +138,7 @@ describe('nothing user-controlled reaches a shell', () => {
       .map((source) => source.rel);
 
     assert.deepEqual(callers.sort(), [
+      'resources/js/core/console-cert.js',
       'resources/js/core/http.js',
       'resources/js/core/login-vault.js',
       'resources/js/platform/neutralino.js', // where `exec` is defined
@@ -151,6 +153,33 @@ describe('nothing user-controlled reaches a shell', () => {
       assert.doesNotMatch(command.replace('%SystemRoot%', ''), /[%!^&|<>]/, 'cmd.exe gives these a meaning');
       assert.match(command, /'CurrentUser'/, 'LocalMachine scope would let every account decrypt it');
     }
+  });
+});
+
+describe('reading a console certificate never becomes trusting one', () => {
+  const source = stripComments(readFileSync(join(APP_JS, 'core', 'console-cert.js'), 'utf8'));
+
+  test('it runs one constant command, and only an address goes in', () => {
+    const invocations = [...source.matchAll(/this\.exec\((.*)\);/g)].map(([, argument]) => argument);
+    assert.deepEqual(invocations, ["READ_CERTIFICATE_COMMAND, { stdIn: `${host.replace(/^\\[|\\]$/g, '')} ${port}` }"]);
+
+    const [, literal] = /export const READ_CERTIFICATE_COMMAND = `([^`]*)`;/.exec(source) || [];
+    assert.ok(literal, 'the command must be a single literal');
+    assert.doesNotMatch(literal, /\$\{/, 'the command must not interpolate anything');
+  });
+
+  test('the certificate is always rejected, so no connection is ever completed', () => {
+    const [, callback] = /RemoteCertificateValidationCallback\]\{(.*?)\};/.exec(READ_CERTIFICATE_COMMAND) || [];
+    assert.ok(callback, 'the validation callback is missing');
+    assert.match(callback, /; \$false $/, 'the callback must end by rejecting the certificate');
+    assert.doesNotMatch(READ_CERTIFICATE_COMMAND, /\$true|ServerCertificateValidationCallback/i);
+    assert.doesNotMatch(READ_CERTIFICATE_COMMAND, /\$tls\.(?!AuthenticateAsClient)/, 'nothing may be written to it either');
+  });
+
+  test('the command names Windows PowerShell in full and quotes cleanly under cmd.exe', () => {
+    assert.match(READ_CERTIFICATE_COMMAND, /^%SystemRoot%\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe /);
+    assert.equal(READ_CERTIFICATE_COMMAND.split('"').length - 1, 2, 'exactly one quoted argument');
+    assert.doesNotMatch(READ_CERTIFICATE_COMMAND.replace('%SystemRoot%', ''), /[%!^&|<>]/);
   });
 });
 
@@ -218,6 +247,19 @@ describe('a password is only ever stored encrypted', () => {
       "resources/js/core/session.js: ''",
       'resources/js/core/session.js: await this.vault.seal({ username, password: secret })',
     ]);
+  });
+});
+
+describe('a UniFi API key is only ever stored encrypted', () => {
+  test('it is written in one place, from what the vault sealed', () => {
+    const link = stripComments(readFileSync(join(APP_JS, 'core', 'unifi-link.js'), 'utf8'));
+    const writes = SOURCES.flatMap((source) =>
+      [...stripComments(source.text).matchAll(/setUnifiKey\(([^)]*)\)(?!\s*\{)/g)].map(([, argument]) => `${source.rel}: ${argument}`));
+
+    assert.deepEqual(writes, ['resources/js/core/unifi-link.js: sealed']);
+    assert.deepEqual([...link.matchAll(/\bsealed = ([^;]*);/g)].map(([, value]) => value),
+      ['await this.vault.seal({ username: found.fingerprint, password: key })']);
+    assert.doesNotMatch(link, /this\.saved = \{[^}]*(?:key|apiKey)/i, 'the readable half must not carry the key');
   });
 });
 

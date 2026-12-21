@@ -43,9 +43,9 @@ const OWNER_ONLY = Object.freeze({
 });
 
 /**
- * Run a command. This app runs curl and, to encrypt a password the user asked it
- * to remember, Windows PowerShell. Every command is a constant, and the only
- * variable part travels on stdin.
+ * Run a command. This app runs curl and, to encrypt what the user asked it to
+ * remember and to read a UniFi console's certificate, Windows PowerShell. Every
+ * command is a constant, and the only variable part travels on stdin.
  *
  * @param {string} command
  * @param {{stdIn?: string}} [options]
@@ -123,7 +123,8 @@ async function ensureStorageIsPrivate() {
 }
 
 /**
- * Write PIA's CA to a private temporary file so `curl --cacert` can read it.
+ * Write a certificate to a private temporary file so `curl --cacert` can read
+ * it: PIA's CA, or the one of the user's own UniFi console.
  *
  * The name is randomised: a predictable path in a shared temp directory would
  * let another local user pre-place or swap the file between our write and
@@ -131,7 +132,13 @@ async function ensureStorageIsPrivate() {
  * provide.
  */
 export class CaCertFile {
-  constructor() {
+  /**
+   * @param {string} [pem]
+   * @param {string} [prefix]
+   */
+  constructor(pem = PIA_CA_PEM, prefix = 'pia-ca') {
+    this.pem = pem;
+    this.prefix = prefix;
     /** @type {string} */
     this.path = '';
   }
@@ -142,15 +149,14 @@ export class CaCertFile {
 
     const suffix = randomHex(16);
     const directory = await Neutralino.os.getPath('temp');
-    const path = await Neutralino.filesystem.getJoinedPath(directory, `pia-ca-${suffix}.pem`);
+    const path = await Neutralino.filesystem.getJoinedPath(directory, `${this.prefix}-${suffix}.pem`);
 
     try {
-      await Neutralino.filesystem.writeFile(path, PIA_CA_PEM);
+      await Neutralino.filesystem.writeFile(path, this.pem);
     } catch (err) {
       throw new AppError(
         ErrorCode.FILESYSTEM,
-        "Could not write Private Internet Access's certificate to a temporary file, " +
-        'so the connection could not be verified.',
+        'Could not write a certificate to a temporary file, so the connection could not be verified.',
         { cause: err },
       );
     }
