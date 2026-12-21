@@ -162,6 +162,8 @@ body {
   overflow-y: auto;
   display: flex;
   justify-content: center;
+  /* Not stretched: a view taller than the window would run over the bottom padding. */
+  align-items: flex-start;
   padding: 32px 24px;
 }
 
@@ -215,6 +217,12 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+}
+
+.view__actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
 }
 
 h1 {
@@ -390,8 +398,9 @@ input::placeholder {
   margin-top: 2px;
 }
 
-/* The form is one child of .view, so the view's gap does not reach inside it. */
-#login-form {
+/* A form is one child of .view, so the view's gap does not reach inside it. */
+#login-form,
+.stack {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -447,6 +456,7 @@ input::placeholder {
 .btn--sm {
   padding: 6px 11px;
   font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .btn--ghost {
@@ -506,6 +516,7 @@ input::placeholder {
 /* --- Alerts ---------------------------------------------------------------- */
 
 .alert {
+  scroll-margin: 12px;
   border: 1px solid var(--border);
   border-left-width: 3px;
   border-radius: var(--radius-sm);
@@ -572,6 +583,96 @@ input::placeholder {
 
 .hero--warn {
   color: var(--warn);
+}
+
+/* --- UniFi ----------------------------------------------------------------- */
+
+.howto {
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.howto li + li {
+  margin-top: 3px;
+}
+
+.howto em {
+  color: var(--text);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.fingerprint {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.fingerprint summary {
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.fingerprint code {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.tunnels {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+}
+
+.tunnels:empty {
+  display: none;
+}
+
+.tunnel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.tunnel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tunnel__name {
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.tunnel__status {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.tunnel__status[data-tone='good'] {
+  color: var(--success);
+}
+
+.tunnel__status[data-tone='bad'] {
+  color: var(--error);
+}
+
+.tunnel__note {
+  color: var(--text-muted);
+  font-size: 12.5px;
 }
 
 /* --- Config preview -------------------------------------------------------- */

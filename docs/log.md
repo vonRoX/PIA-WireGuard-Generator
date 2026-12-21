@@ -42,3 +42,13 @@ confidence: high
   Client row. Console certificates are pinned by file, never ignored.
 - Offline tests against a fake console over TLS; systemd timer and cron examples.
 - Page created: [[UniFi_Automation]]
+
+## [2026-12-21] unifi-app | "Update UniFi" in the desktop app
+- Trigger: pasting configurations by hand every few days, and a command-line companion being too
+  much to set up for anyone new.
+- Proof of concept, Windows only: find the console, confirm its certificate, paste an API key, press
+  one button. New modules `core/unifi.js`, `core/unifi-link.js`, `core/console-cert.js`, `unifi-view.js`.
+- `test/guards.test.js` now lists `core/console-cert.js` among the files that may run a command, and
+  checks that its command always rejects the certificate it reads.
+- Pages updated: [[UniFi_Automation]], [[Security_Model]], [[Neutralinojs_Integration]],
+  [[WireGuard_Generation]], [[Frontend_Stack]]

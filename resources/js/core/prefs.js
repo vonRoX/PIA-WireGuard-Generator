@@ -23,6 +23,8 @@ export const Keys = Object.freeze({
   AUTH_TOKEN: 'authToken',
   AUTH_TOKEN_ISSUED_AT: 'authTokenIssuedAt',
   SAVED_LOGIN: 'savedLogin',
+  UNIFI_LINK: 'unifiLink',
+  UNIFI_KEY: 'unifiKey',
 });
 
 /** Keys written by v1 that carry no meaning under the v2 schema. */
@@ -151,6 +153,44 @@ export class Prefs {
     }
   }
 
+  /**
+   * The UniFi console this app is connected to. No secrets: the API key is
+   * stored apart from it, by {@link setUnifiKey}.
+   *
+   * @returns {Promise<object|null>}
+   */
+  async getUnifiLink() {
+    try {
+      const link = JSON.parse(await this.storage.getItem(Keys.UNIFI_LINK));
+      const complete = Boolean(link) && Number.isInteger(link.port) &&
+        ['host', 'name', 'pem', 'fingerprint'].every((key) => typeof link[key] === 'string' && link[key] !== '');
+      if (!complete) return null;
+      return { ...link, regions: link.regions && typeof link.regions === 'object' ? link.regions : {} };
+    } catch {
+      return null;
+    }
+  }
+
+  /** @param {object} link */
+  async setUnifiLink(link) {
+    await this.storage.setItem(Keys.UNIFI_LINK, JSON.stringify(link));
+  }
+
+  /** @returns {Promise<string>} ciphertext, or '' */
+  async getUnifiKey() {
+    return (await this.storage.getItem(Keys.UNIFI_KEY)) || '';
+  }
+
+  /** @param {string} sealed ciphertext from {@link LoginVault} — never a key */
+  async setUnifiKey(sealed) {
+    await this.storage.setItem(Keys.UNIFI_KEY, sealed);
+  }
+
+  async clearUnifi() {
+    await this.storage.removeItem(Keys.UNIFI_KEY);
+    await this.storage.removeItem(Keys.UNIFI_LINK);
+  }
+
   /** @returns {Promise<string>} */
   async getRegionId() {
     return (await this.storage.getItem(Keys.REGION_ID)) || '';
@@ -213,7 +253,10 @@ export class Prefs {
     await this.storage.setItem(Keys.CUSTOM_DNS, custom || '');
   }
 
-  /** Forget everything tied to the signed-in account, keeping UI preferences. */
+  /**
+   * Forget everything tied to the signed-in account, keeping UI preferences. The
+   * UniFi console is not PIA's, and has a Disconnect of its own.
+   */
   async signOut() {
     for (const key of CREDENTIAL_KEYS) {
       await this.storage.removeItem(key);

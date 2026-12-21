@@ -133,7 +133,10 @@
             <h1 id="config-title">Choose a region</h1>
             <p class="subtitle" id="signed-in-as"></p>
           </div>
-          <button type="button" id="signout-btn" class="btn btn--ghost btn--sm">Sign out</button>
+          <div class="view__actions">
+            <button type="button" id="unifi-btn" class="btn btn--ghost btn--sm" hidden>UniFi tunnels</button>
+            <button type="button" id="signout-btn" class="btn btn--ghost btn--sm">Sign out</button>
+          </div>
         </div>
 
         <div class="card">
@@ -226,10 +229,93 @@
         </div>
       </section>
 
+      <!-- UniFi: off to the side of the three steps, for people whose tunnels run on a UniFi gateway. -->
+      <section id="view-unifi" class="view" tabindex="-1" aria-labelledby="unifi-title">
+        <div class="view__header">
+          <div>
+            <h1 id="unifi-title">UniFi tunnels</h1>
+            <p class="subtitle" id="unifi-subtitle"></p>
+          </div>
+          <button type="button" id="unifi-back" class="btn btn--ghost btn--sm">Make a .conf file</button>
+        </div>
+
+        <!-- 1. Which console? -->
+        <form id="unifi-find" class="stack" novalidate hidden>
+          <div class="field">
+            <label for="unifi-address">Address of your UniFi console</label>
+            <input type="text" id="unifi-address" value="192.168.1.1" autocomplete="off" autocapitalize="none"
+              spellcheck="false" aria-describedby="unifi-address-hint">
+            <p class="hint" id="unifi-address-hint">The address you open UniFi at, on your own network.</p>
+          </div>
+          <button type="submit" id="unifi-find-btn" class="btn btn--primary btn--lg">
+            <span class="btn__label">Find my console</span>
+            <span class="spinner" hidden aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <!-- 2. Yes, that one; and here is a key for it. -->
+        <form id="unifi-connect" class="stack" novalidate hidden>
+          <div class="card">
+            <div>
+              <p><strong id="unifi-found"></strong></p>
+              <p class="hint">Only continue on your own network. From now on the app talks to this exact console, and
+                stops if a different one answers.</p>
+            </div>
+            <details class="fingerprint">
+              <summary>Certificate fingerprint</summary>
+              <code id="unifi-fingerprint"></code>
+            </details>
+          </div>
+
+          <div class="field">
+            <label for="unifi-key">API key</label>
+            <input type="password" id="unifi-key" autocomplete="off" spellcheck="false"
+              aria-describedby="unifi-key-steps unifi-key-hint">
+            <ol class="howto" id="unifi-key-steps">
+              <li>In UniFi, open <em>Settings → Control Plane → Integrations</em>.</li>
+              <li>Create an API key and copy it. UniFi shows it only once.</li>
+              <li>Paste it here.</li>
+            </ol>
+            <p class="hint" id="unifi-key-hint">You never enter your UniFi password, so two-factor sign-in stays on. The
+              key can change settings on your console: Windows encrypts it on this computer, and you can delete it in
+              UniFi at any time.</p>
+          </div>
+
+          <button type="submit" id="unifi-connect-btn" class="btn btn--primary btn--lg">
+            <span class="btn__label">Connect</span>
+            <span class="spinner" hidden aria-hidden="true"></span>
+          </button>
+          <button type="button" id="unifi-other" class="btn btn--ghost btn--sm">Use a different address</button>
+        </form>
+
+        <!-- 3. Every visit after that. -->
+        <div id="unifi-ready" class="stack" hidden>
+          <p id="unifi-loading" class="hint" role="status" hidden>Reading your tunnels from UniFi…</p>
+          <ul id="unifi-tunnels" class="tunnels"></ul>
+          <button type="button" id="unifi-update-btn" class="btn btn--primary btn--lg" disabled>
+            <span class="btn__label">Update UniFi</span>
+            <span class="spinner" hidden aria-hidden="true"></span>
+          </button>
+          <p class="hint" id="unifi-update-hint">Each tunnel gets a new key and drops for a moment while UniFi applies
+            it.</p>
+          <div>
+            <button type="button" id="unifi-disconnect" class="btn btn--ghost btn--sm">Disconnect UniFi</button>
+          </div>
+        </div>
+
+        <div id="unifi-alert" class="alert" role="alert" hidden>
+          <p class="alert__message"></p>
+          <details class="alert__details" hidden>
+            <summary>Technical details</summary>
+            <pre></pre>
+          </details>
+        </div>
+      </section>
+
     </main>
 
     <footer class="app-footer">
-      <span>Keys are generated on this machine and never leave it, except the public key.</span>
+      <span>Private keys are made on this machine and never sent to PIA.</span>
       <span class="app-footer__version" id="app-version"></span>
     </footer>
 

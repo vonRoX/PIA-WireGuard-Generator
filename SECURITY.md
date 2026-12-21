@@ -32,20 +32,30 @@ everything after `PrivateKey =`.
   which is off by default, and then with a recorded expiry. Signing out deletes it. That storage is
   a `.storage` folder beside the executable; the app restricts it to your account (`0700`) the first
   time it writes, because the framework's default would leave it readable by every local user.
-- **Private key** — generated on your machine and never transmitted. Only the corresponding public
-  key is sent to PIA, which is what makes the tunnel work. Saved configurations are written with
-  owner-only permissions.
+- **Private key** — generated on your machine and never sent to PIA, which only receives the public
+  key. Saved configurations are written with owner-only permissions. If you connect a UniFi console
+  and press "Update UniFi", the new private key is sent to that console, over TLS, and nowhere else.
+- **UniFi API key** (Windows only, and only if you connect a console) — stored as DPAPI ciphertext
+  that your Windows account on that computer can open, together with the fingerprint of the console it
+  belongs to. It is sent only to the console whose certificate you confirmed when connecting. An API
+  key can change settings on the console. "Disconnect UniFi" deletes the stored copy; delete the key
+  in UniFi to revoke it. Signing out of PIA does not disconnect UniFi.
 - **Everything else** — nothing. No analytics, no crash reporting, no update checks. The only hosts
-  the app contacts are `privateinternetaccess.com` and `serverlist.piaservers.net`; a test fails the
-  build if any other URL appears in the source, and the window's Content-Security-Policy blocks
-  remote content at runtime.
+  the app contacts are Private Internet Access's (`privateinternetaccess.com`,
+  `serverlist.piaservers.net` and the servers it lists) and the UniFi console you connect, if any. A
+  test fails the build if any other URL appears in the source, and the window's
+  Content-Security-Policy blocks remote content at runtime.
 
 ## Threat model, briefly
 
 The app defends against a network attacker who can intercept its traffic (certificates are verified
-against PIA's own CA, and failure aborts the operation), against another local user reading
+against PIA's own CA, or for a UniFi console against the one certificate you confirmed, and failure
+aborts the operation), against another local user reading
 credentials from process arguments or from the saved configuration file, and against hostile input
 in your own password reaching a shell.
+
+Connecting a UniFi console trusts whoever answers that first time, as SSH does, so do it on your own
+network. The fingerprint is shown for anyone who wants to compare it.
 
 It does not defend against malware already running as your user, a compromised PIA account, or a
 compromised Private Internet Access. It also cannot protect a `.conf` file after you have copied it

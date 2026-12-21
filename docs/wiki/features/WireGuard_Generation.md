@@ -25,7 +25,7 @@ so the saved position pointed at a different country whenever PIA added or remov
 
 ## Key generation
 `generateKeyPair` draws 32 bytes from the platform CSPRNG, clamps them per RFC 7748, and derives the
-public key with tweetnacl. The private key never leaves the machine; only the public key is sent.
+public key with tweetnacl. The private key is never sent to PIA; only the public key is.
 The test suite checks the derivation against Node's own X25519 implementation rather than trusting a
 single library.
 

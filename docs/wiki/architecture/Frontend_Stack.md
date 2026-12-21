@@ -3,7 +3,7 @@ title: Frontend Stack
 aliases: [UI, Frontend]
 tags: [architecture, frontend]
 created: "2026-04-18"
-updated: "2026-08-19"
+updated: "2026-12-21"
 sources: []
 status: active
 confidence: high
@@ -20,18 +20,22 @@ resources/
   css/app.css           one stylesheet; the Inter font is vendored alongside it
   js/
     app.js              DOM wiring only
-    core/               decisions: curl, http, pia, serverlist, wireguard, dns, prefs, errors
+    unifi-view.js       the same for the UniFi screen
+    dom.js              the few helpers both share
+    core/               decisions: curl, http, pia, serverlist, wireguard, dns, prefs, errors, unifi
     platform/           every native call, behind one adapter
     vendor/             tweetnacl, qrcode-generator, and the generated Neutralino client
 ```
 
 Modules under `core/` touch neither the DOM nor any Neutralino global; they take what they need
 through injection. That is what allows the same files to be exercised by Node and by a headless
-browser without the desktop runtime, and it keeps the untested surface down to `app.js`.
+browser without the desktop runtime, and it keeps the untested surface down to the DOM wiring.
 
 ## Views
 Four sections in one document — sign in, configure, result, and a blocking screen for a machine that
-cannot run the app — switched by a class. A stepper in the header tracks progress.
+cannot run the app — switched by a class. A stepper in the header tracks progress. A fifth, UniFi,
+sits beside those steps; once a console is connected it is the first thing shown after sign-in
+([[UniFi_Automation]]).
 
 Every asynchronous action has a real state: a busy button with `aria-busy`, an error region with
 `role="alert"` carrying a sentence a person can act on plus an optional technical detail, and an

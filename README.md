@@ -20,7 +20,7 @@ speaks WireGuard and nothing else.
 
 This tool does what their app does at the protocol level: generate a Curve25519 key pair on your
 machine, register the public half with a PIA server, and write out a `.conf` you can import anywhere.
-The private key never leaves the computer you ran it on.
+The private key is never sent to PIA, and goes nowhere you did not put it.
 
 <div align="center">
 
@@ -39,8 +39,10 @@ The private key never leaves the computer you ran it on.
 - **DNS you choose.** PIA's in-tunnel resolvers — standard, streaming-optimised, or MACE ad-blocking
   — or any resolver of your own.
 - **Import by QR.** Scan straight into the WireGuard app on a phone.
+- **One-click UniFi refresh** *(Windows)*. Connect your UniFi console once, and a button gives its
+  tunnels new keys. [How it works](#updating-a-unifi-gateway-from-the-app-windows).
 - **Nothing phones home.** No analytics, no update checks, no fonts from a CDN. The only hosts it
-  ever contacts are Private Internet Access's own.
+  ever contacts are Private Internet Access's own, and your own UniFi console if you connect one.
 
 <div align="center">
 
@@ -120,6 +122,24 @@ phone. Import the file into your router or client and you are done.
 > [!IMPORTANT]
 > The app uses **curl** for every network request. Windows 10 1803+, macOS, and most Linux
 > distributions ship it. If it is missing the app tells you on startup rather than failing later.
+
+## Updating a UniFi gateway from the app (Windows)
+
+If your PIA tunnels run on a UniFi gateway, the app can put new keys into them for you:
+
+1. After signing in, choose **UniFi tunnels** and enter the address you open UniFi at.
+2. The app shows which console answered. If it is yours, paste an **API key**, made in UniFi under
+   *Settings → Control Plane → Integrations*.
+3. Your tunnels are listed with their region already filled in. Press **Update UniFi**.
+
+From then on the app opens on that button. Tunnels from other VPN providers are left alone.
+
+You never enter your UniFi password, so two-factor sign-in stays on. An API key can change settings
+on the console, so treat it like a password: Windows encrypts it for your account on that computer,
+**Disconnect UniFi** removes it from there, and deleting it in UniFi makes it useless everywhere. Add
+each tunnel to UniFi once by hand, from a `.conf`; the app updates tunnels but does not create them.
+
+This is new and drives an API Ubiquiti does not document, so a UniFi update could break it.
 
 ## Keeping a UniFi gateway registered automatically
 

@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **"Update UniFi" on Windows.** Connect a UniFi console once, with an API key made on it, and a
+  button gives its PIA tunnels new keys. The app shows which console answered before anything is sent
+  to it, and accepts only that console's certificate afterwards. Regions are recognised from the
+  tunnels themselves, and a tunnel that is not PIA's is left alone. The key is encrypted with DPAPI
+  for the current Windows account. The new private key goes to the console, so the footer no longer
+  says keys never leave the machine.
 - **"Remember my password" on Windows.** PIA ends every session after a day, so "Stay signed in" only
   ever meant until tomorrow. With this ticked the app signs in again by itself, at launch or when PIA
   turns a token down. The password is encrypted with DPAPI for the current Windows account, is off by

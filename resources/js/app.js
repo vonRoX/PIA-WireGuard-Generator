@@ -17,17 +17,20 @@ import { Session } from './core/session.js';
 import { DNS_PRESETS, DEFAULT_DNS, CUSTOM_DNS, resolveDns } from './core/dns.js';
 import { findRegionById } from './core/serverlist.js';
 import { generateKeyPair, buildConfig, maskPrivateKey, configFileName } from './core/wireguard.js';
+import { CertificateReader } from './core/console-cert.js';
+import { UnifiLink } from './core/unifi-link.js';
+import { $, makeOption, setBusy, showAlert, showError, hide } from './dom.js';
+import { createUnifiView } from './unifi-view.js';
 import { CaCertFile, exec, storage, saveConfigFile, copyToClipboard } from './platform/neutralino.js';
 
 // --- Wiring ----------------------------------------------------------------
-
-const $ = (id) => document.getElementById(id);
 
 const views = {
   blocked: $('view-blocked'),
   login: $('view-login'),
   config: $('view-config'),
   success: $('view-success'),
+  unifi: $('view-unifi'),
 };
 
 const el = {
@@ -48,6 +51,7 @@ const el = {
 
   signedInAs: $('signed-in-as'),
   signOutBtn: $('signout-btn'),
+  unifiBtn: $('unifi-btn'),
   regionFilter: $('region-filter'),
   regionSelect: $('region-select'),
   favouriteBtn: $('favourite-btn'),
@@ -80,7 +84,13 @@ const isWindows = typeof NL_OS === 'string' && NL_OS === 'Windows';
 const http = new HttpClient(exec, { tolerateUnknownRevocation: isWindows });
 const pia = new PiaClient(http, () => caCert.path);
 const prefs = new Prefs(storage);
-const session = new Session({ pia, prefs, vault: isWindows ? new LoginVault(exec) : null });
+const vault = isWindows ? new LoginVault(exec) : null;
+const session = new Session({ pia, prefs, vault });
+
+// Windows only for now: elsewhere there is nowhere safe to keep an API key.
+const unifi = vault && new UnifiLink({
+  http, prefs, vault, reader: new CertificateReader(exec), pinFile: (pem) => new CaCertFile(pem, 'unifi-console'),
+});
 
 const state = {
   /** @type {import('./core/serverlist.js').Region[]} */
@@ -98,6 +108,7 @@ Neutralino.init();
 
 Neutralino.events.on('windowClose', async () => {
   await caCert.cleanUp();
+  if (unifi) await unifi.cleanUp();
   await Neutralino.app.exit();
 });
 
@@ -124,6 +135,9 @@ async function start() {
 
     await restoreDnsPreferences();
 
+    el.unifiBtn.hidden = !unifi;
+    if (unifi) await unifi.restore();
+
     if (purgedToken) {
       // v1 stored the token whether or not anyone asked it to.
       showAlert(el.loginError, 'info',
@@ -135,8 +149,7 @@ async function start() {
     setBusy(el.loginBtn, true);
     const restored = await session.restore();
     if (restored.signedIn) {
-      switchTo('config');
-      await loadRegions();
+      await openFirstScreen();
       return;
     }
 
@@ -155,6 +168,13 @@ async function start() {
 
   switchTo('login');
   (el.username.value ? el.password : el.username).focus();
+}
+
+/** Someone who has connected UniFi opens the app to press one button, so show them that. */
+async function openFirstScreen() {
+  switchTo('config');
+  await loadRegions();
+  if (unifi && unifi.connected && state.regions.length > 0) await unifiView.open();
 }
 
 // --- Sign in ---------------------------------------------------------------
@@ -199,8 +219,7 @@ el.loginForm.addEventListener('submit', async (event) => {
     // The password has done its job; do not leave it sitting in the DOM.
     el.password.value = '';
 
-    switchTo('config');
-    await loadRegions();
+    await openFirstScreen();
     if (warning) showAlert(el.configNotice, 'info', warning.message);
   } catch (err) {
     showError(el.loginError, toAppError(err, 'Could not sign in.'));
@@ -324,14 +343,6 @@ function makeGroup(label, regions) {
     group.appendChild(makeOption(region.id, regionLabel(region)));
   }
   return group;
-}
-
-function makeOption(value, text, disabled = false) {
-  const option = document.createElement('option');
-  option.value = value;
-  option.textContent = text;
-  option.disabled = disabled;
-  return option;
 }
 
 function regionLabel(region) {
@@ -474,6 +485,20 @@ const webCrypto = {
     return nacl.box.keyPair.fromSecretKey(secretKey).publicKey;
   },
 };
+
+// --- UniFi -----------------------------------------------------------------
+
+const unifiView = unifi && createUnifiView({
+  link: unifi,
+  session,
+  crypto: webCrypto,
+  getRegions: () => state.regions,
+  show: () => switchTo('unifi'),
+  leave: () => switchTo('config'),
+  onSignedOut: forceReauthentication,
+});
+
+el.unifiBtn.addEventListener('click', () => unifiView.open());
 
 // --- Result ----------------------------------------------------------------
 
@@ -635,50 +660,4 @@ async function forceReauthentication(message) {
   switchTo('login');
   showAlert(el.loginError, 'error', message);
   el.password.focus();
-}
-
-function setBusy(button, busy) {
-  button.disabled = busy;
-  button.setAttribute('aria-busy', String(busy));
-  button.querySelector('.btn__label').hidden = busy;
-  button.querySelector('.spinner').hidden = !busy;
-}
-
-/**
- * @param {HTMLElement} box
- * @param {AppError} error
- * @param {string} [tone]
- */
-function showError(box, error, tone = 'error') {
-  showAlert(box, tone, error.message);
-
-  const details = box.querySelector('.alert__details');
-  if (!details) return;
-
-  if (error.detail) {
-    details.querySelector('pre').textContent = error.detail;
-    details.hidden = false;
-    details.open = false;
-  } else {
-    details.hidden = true;
-  }
-}
-
-/**
- * @param {HTMLElement} box
- * @param {'error'|'warn'|'info'|'success'} tone
- * @param {string} message
- */
-function showAlert(box, tone, message) {
-  box.className = `alert alert--${tone}`;
-  box.querySelector('.alert__message').textContent = message;
-
-  const details = box.querySelector('.alert__details');
-  if (details) details.hidden = true;
-
-  box.hidden = false;
-}
-
-function hide(box) {
-  box.hidden = true;
 }
