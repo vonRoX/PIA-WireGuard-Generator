@@ -15,11 +15,12 @@
  */
 
 import { AppError, ErrorCode } from './errors.js';
+import { dnsNames } from './x509.js';
 
 // Written without a pipe, a comparison sign or a cmdlet: the first two mean
 // something to cmd.exe, and cmdlets live in modules that Windows PowerShell
 // cannot load when the app was started from a PowerShell 7 terminal.
-export const READ_CERTIFICATE_COMMAND = `%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference = 'Stop'; $to = [Console]::In.ReadToEnd().Trim().Split(' '); $tcp = [Net.Sockets.TcpClient]::new(); if (-not $tcp.ConnectAsync($to[0], [int]$to[1]).Wait(8000)) { exit 3 }; $seen = [Collections.ArrayList]::new(); $reject = [Net.Security.RemoteCertificateValidationCallback]{ param($sender, $certificate) [void]$seen.Add($certificate.GetRawCertData()); $false }; $tls = [Net.Security.SslStream]::new($tcp.GetStream(), $false, $reject); try { $tls.AuthenticateAsClient($to[0], $null, 'Tls12', $false) } catch { }; $tcp.Close(); if ($seen.Count -eq 0) { exit 4 }; $found = [Security.Cryptography.X509Certificates.X509Certificate2]::new([byte[]]$seen[0]); [Console]::Out.Write([Convert]::ToBase64String($found.RawData) + ' ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($found.GetNameInfo('DnsName', $false))))"`;
+export const READ_CERTIFICATE_COMMAND = `%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference = 'Stop'; $to = [Console]::In.ReadToEnd().Trim().Split(' '); $tcp = [Net.Sockets.TcpClient]::new(); if (-not $tcp.ConnectAsync($to[0], [int]$to[1]).Wait(8000)) { exit 3 }; $seen = [Collections.ArrayList]::new(); $reject = [Net.Security.RemoteCertificateValidationCallback]{ param($sender, $certificate) [void]$seen.Add($certificate.GetRawCertData()); $false }; $tls = [Net.Security.SslStream]::new($tcp.GetStream(), $false, $reject); try { $tls.AuthenticateAsClient($to[0], $null, 'Tls12', $false) } catch { }; $tcp.Close(); if ($seen.Count -eq 0) { exit 4 }; [Console]::Out.Write([Convert]::ToBase64String([byte[]]$seen[0]))"`;
 
 /** PowerShell's exit code when it connected but was shown no certificate. */
 const NO_CERTIFICATE = 4;
@@ -61,19 +62,22 @@ export class CertificateReader {
         { detail: `powershell.exe exit code ${result.exitCode}` });
     }
 
-    // `MII` is how any certificate begins once it is base64. The name may be
-    // missing, and its separator goes with it when the output is trimmed.
-    const answer = /^(MII[A-Za-z0-9+/]+={0,2}) ?([A-Za-z0-9+/]*={0,2})$/.exec((result.stdOut || '').trim());
-    if (result.exitCode !== 0 || !answer) throw unreachable(`powershell.exe exit code ${result.exitCode}`);
+    // `MII` is how any certificate begins once it is base64.
+    const [base64] = /^MII[A-Za-z0-9+/]+={0,2}$/.exec((result.stdOut || '').trim()) || [];
+    if (result.exitCode !== 0 || !base64) throw unreachable(`powershell.exe exit code ${result.exitCode}`);
 
-    const name = new TextDecoder().decode(decode(answer[2]));
-    if (!HOST_NAME.test(name)) {
+    const der = decode(base64);
+    const names = dnsNames(der);
+    const usable = names.filter((candidate) => HOST_NAME.test(candidate));
+    // Any of them would verify; `localhost` just says nothing about whose console it is.
+    const name = usable.find((candidate) => candidate !== 'localhost') || usable[0];
+    if (!name) {
       throw new AppError(ErrorCode.TLS,
         'That console uses a certificate this app cannot check yet. Only the certificate a console comes with is supported.',
-        { detail: `certificate name: ${name.slice(0, 80) || '(none)'}` });
+        { detail: `certificate names: ${names.join(', ').slice(0, 200) || '(none)'}` });
     }
 
-    return { pem: toPem(answer[1]), name, fingerprint: await fingerprintOf(decode(answer[1])) };
+    return { pem: toPem(base64), name, fingerprint: await fingerprintOf(der) };
   }
 }
 
