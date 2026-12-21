@@ -142,6 +142,10 @@ and curl on any always-on machine that can reach both the internet and the gatew
 are in [`examples/systemd/`](examples/systemd/), and the details are in
 [`docs/wiki/features/UniFi_Automation.md`](docs/wiki/features/UniFi_Automation.md).
 
+On Windows, once `pia-unifi-sync.json` is filled in, double-click **`Refresh UniFi Tunnels.cmd`** in
+this folder to refresh every tunnel now. It asks for your credentials the first time and keeps them
+encrypted for your Windows account.
+
 ## Security
 
 This tool handles a VPN credential and writes a private key to disk, so it is worth being precise
@@ -169,6 +173,12 @@ certificate is still rejected.
 **Your session token is not stored unless you ask.** "Stay signed in" is off by default. When it is
 off the token lives in memory and is gone when you quit. When it is on, it is stored with a recorded
 expiry and revalidated on the next launch. Signing out erases it.
+
+**Your password is not stored unless you ask, and then only encrypted.** PIA ends every session after a
+day, so staying signed in for longer takes the password. On Windows you can tick "Remember my password"
+and the app signs in again for you. Windows encrypts it (DPAPI), so only your Windows account on that
+computer can open it; a program already running as you still could. Signing out erases it. The option
+does not appear on macOS or Linux, where the app has no equivalent.
 
 **Saved configurations are owner-only.** The `.conf` contains your private key, so it is written with
 `0600` permissions. If the platform refuses, the app tells you rather than assuming.

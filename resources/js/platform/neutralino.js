@@ -43,7 +43,8 @@ const OWNER_ONLY = Object.freeze({
 });
 
 /**
- * Run a command. The only command this app ever runs is curl, and the only
+ * Run a command. This app runs curl and, to encrypt a password the user asked it
+ * to remember, Windows PowerShell. Every command is a constant, and the only
  * variable part travels on stdin.
  *
  * @param {string} command

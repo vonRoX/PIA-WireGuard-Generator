@@ -97,6 +97,28 @@ describe('token storage', () => {
   });
 });
 
+describe('the saved login', () => {
+  test('outlives the token it replaces', async () => {
+    const prefs = new Prefs(memoryStorage());
+    await prefs.setSavedLogin('c2VhbGVk');
+    await prefs.setToken('stale', Date.now() - TOKEN_LIFETIME_MS - 1);
+
+    assert.equal((await prefs.getToken(isTokenExpired)).expired, true);
+    assert.equal(await prefs.getSavedLogin(), 'c2VhbGVk');
+  });
+
+  test('goes when the user signs out', async () => {
+    const storage = memoryStorage();
+    const prefs = new Prefs(storage);
+    await prefs.setSavedLogin('c2VhbGVk');
+
+    await prefs.signOut();
+
+    assert.equal(storage.map.has(Keys.SAVED_LOGIN), false);
+    assert.equal(await prefs.getSavedLogin(), '');
+  });
+});
+
 describe('isTokenExpired', () => {
   test('draws the line where the lifetime says', () => {
     const now = 1_000_000_000_000;

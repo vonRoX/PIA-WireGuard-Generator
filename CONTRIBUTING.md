@@ -25,9 +25,10 @@ one command through `cmd.exe`, and the quoting tests are why that is safe.
 
 Two properties are load-bearing, and there are tests that fail if either is weakened:
 
-1. **The shell never sees user data.** The only command the app runs is the constant
-   `curl -q --config -`; the request goes over standard input. Do not build a command string, and do
-   not add an argument that comes from a variable.
+1. **The shell never sees user data.** The app runs the constant `curl -q --config -`, with the
+   request on standard input, and on Windows two constant PowerShell commands that encrypt and decrypt
+   a remembered password the same way. Do not build a command string, and do not add an argument that
+   comes from a variable.
 2. **Certificates are always verified.** `-k` / `--insecure` must not appear anywhere. If a handshake
    fails, the operation fails — there is no fallback to an unverified connection.
 

@@ -71,6 +71,11 @@ export function curlExitToError(exitCode, stdErr = '') {
       return new AppError(ErrorCode.TIMEOUT,
         'The request timed out. Check your connection and try again.', { detail });
     case 35:
+      // macOS curl (LibreSSL) reports an authority with the right name and the
+      // wrong key as the signature check that failed, not as exit 60.
+      if (/\brsa routines\b/i.test(detail)) return unverifiedCertificate(detail);
+      return new AppError(ErrorCode.TLS,
+        'The secure connection could not be established.', { detail });
     case 51:
     case 58:
     case 59:
@@ -78,10 +83,7 @@ export function curlExitToError(exitCode, stdErr = '') {
       return new AppError(ErrorCode.TLS,
         'The secure connection could not be established.', { detail });
     case 60:
-      return new AppError(ErrorCode.TLS,
-        "The server's certificate could not be verified against Private Internet Access's certificate authority. " +
-        'This can mean the connection is being intercepted. No key was registered and no configuration was created.',
-        { detail });
+      return unverifiedCertificate(detail);
     case 127:
       return new AppError(ErrorCode.CURL_MISSING,
         'curl was not found on this system. Install curl and restart the app.', { detail });
@@ -89,6 +91,14 @@ export function curlExitToError(exitCode, stdErr = '') {
       return new AppError(ErrorCode.NETWORK,
         `The network request failed (curl exit code ${exitCode}).`, { detail });
   }
+}
+
+/** @param {string} detail */
+function unverifiedCertificate(detail) {
+  return new AppError(ErrorCode.TLS,
+    "The server's certificate could not be verified against Private Internet Access's certificate authority. " +
+    'This can mean the connection is being intercepted. No key was registered and no configuration was created.',
+    { detail });
 }
 
 /**

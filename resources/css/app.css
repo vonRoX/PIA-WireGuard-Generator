@@ -374,11 +374,27 @@ input::placeholder {
   cursor: pointer;
 }
 
+.checkbox--nested {
+  margin-left: 26px;
+}
+
+.checkbox:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .checkbox small {
   display: block;
   color: var(--text-faint);
   font-size: 12px;
   margin-top: 2px;
+}
+
+/* The form is one child of .view, so the view's gap does not reach inside it. */
+#login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 /* --- Buttons --------------------------------------------------------------- */

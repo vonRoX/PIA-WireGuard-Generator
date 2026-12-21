@@ -125,7 +125,8 @@ describe('addKey over TLS', { skip }, () => {
       (err) => {
         assert.ok(err instanceof AppError, `expected AppError, got ${err}`);
         assert.equal(err.code, ErrorCode.TLS);
-        assert.match(err.message, /certificate could not be verified/i);
+        // curl builds disagree on the exit code here, so a failure says which one it was.
+        assert.match(err.message, /certificate could not be verified/i, `${err.message} [${err.detail}]`);
         assert.match(err.message, /No key was registered/i);
         return true;
       },

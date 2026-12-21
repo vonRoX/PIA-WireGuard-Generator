@@ -31,13 +31,14 @@ filesystem.getJoinedPath  filesystem.remove  filesystem.setPermissions  filesyst
 
 ## Process execution
 `Neutralino.os.execCommand` runs its argument through the platform shell. Every call is confined to
-`resources/js/platform/neutralino.js`, and the only command the application can run is the constant
-`curl -q --config -`, with the request supplied on standard input. [[Security_Model]] explains why.
+`resources/js/platform/neutralino.js`, and the application runs only constants: `curl -q --config -`
+for requests and, on Windows, the two DPAPI commands in `resources/js/core/login-vault.js`. Whatever
+varies is supplied on standard input. [[Security_Model]] explains why.
 
 ## Storage
 `Neutralino.storage` holds preferences under a versioned schema (`resources/js/core/prefs.js`):
-username, chosen region id, pinned regions, DNS choice, and — only behind an explicit opt-in — the
-session token and its issue time. Reading a key that was never written throws in this API, which the
+username, chosen region id, pinned regions, DNS choice, and — only behind explicit opt-ins — the
+session token and its issue time, and on Windows the login as DPAPI ciphertext. Reading a key that was never written throws in this API, which the
 adapter treats as "absent" rather than as an error.
 
 The framework writes these as `<NL_PATH>/.storage/<key>.neustorage` — beside the executable, not in a

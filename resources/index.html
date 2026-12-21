@@ -95,7 +95,18 @@
             <input type="checkbox" id="stay-signed-in">
             <span>
               Stay signed in on this device
-              <small>Stores your PIA session token on this computer. Leave this off on a shared machine.</small>
+              <small>Stores your PIA session token on this computer. PIA ends every session after a day. Leave this
+                off on a shared machine.</small>
+            </span>
+          </label>
+
+          <!-- Only where the platform can encrypt it: see core/login-vault.js. -->
+          <label class="checkbox checkbox--nested" for="remember-password" id="remember-field" hidden>
+            <input type="checkbox" id="remember-password">
+            <span>
+              Remember my password
+              <small>Signs you in again when a session ends. Windows encrypts it, so only your Windows account on this
+                computer can open it.</small>
             </span>
           </label>
 

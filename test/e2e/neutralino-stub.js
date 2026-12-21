@@ -13,7 +13,7 @@
  */
 
 var NL_APPVERSION = '2.0.0';
-var NL_OS = 'Linux';
+var NL_OS = (window.__FIXTURES__ || {}).os || 'Linux';
 var NL_MODE = 'window';
 var NL_PATH = '/opt/pia-wireguard-generator';
 
@@ -55,6 +55,13 @@ var NL_PATH = '/opt/pia-wireguard-generator';
     return { exitCode: 0, stdOut: '{}\n200', stdErr: '' };
   }
 
+  /** Reversible, and visibly not the input: enough to stand in for DPAPI. */
+  function dpapi(command, stdIn) {
+    if (fixtures.dpapiFails) return { exitCode: 1, stdOut: '', stdErr: '' };
+    const flipped = btoa(Array.from(atob(stdIn)).reverse().join(''));
+    return { exitCode: 0, stdOut: flipped, stdErr: '' };
+  }
+
   window.Neutralino = {
     init() {
       setTimeout(() => emit('ready'), 0);
@@ -91,6 +98,8 @@ var NL_PATH = '/opt/pia-wireguard-generator';
             stdErr: '',
           });
         }
+
+        if (command.includes('powershell.exe')) return defer(dpapi(command, stdIn));
 
         return defer(respond(classify(stdIn)));
       },
