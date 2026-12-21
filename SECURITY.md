@@ -25,8 +25,9 @@ everything after `PrivateKey =`.
 ## What this app does with your data
 
 - **Password** — sent once, over TLS, to `privateinternetaccess.com` in exchange for a session token.
-  It is never written to disk, never placed on a command line, and is cleared from the window after
-  sign-in.
+  It is never placed on a command line and is cleared from the window after sign-in. It is written to
+  disk only on Windows, only if you tick "Remember my password", which is off by default, and only as
+  DPAPI ciphertext that your Windows account on that computer can open. Signing out deletes it.
 - **Session token** — kept in memory. Written to local storage only if you tick "Stay signed in",
   which is off by default, and then with a recorded expiry. Signing out deletes it. That storage is
   a `.storage` folder beside the executable; the app restricts it to your account (`0700`) the first

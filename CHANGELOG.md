@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **"Remember my password" on Windows.** PIA ends every session after a day, so "Stay signed in" only
+  ever meant until tomorrow. With this ticked the app signs in again by itself, at launch or when PIA
+  turns a token down. The password is encrypted with DPAPI for the current Windows account, is off by
+  default, and is deleted on sign-out. macOS and Linux do not offer it.
+- `Refresh UniFi Tunnels.cmd`, in the repository root: double-click to refresh every configured UniFi
+  tunnel. It is `scripts/pia-unifi-sync.ps1 --apply` with the typing removed, and it asks for the
+  credentials the first time.
 - `scripts/pia-unifi-sync.mjs`, a headless companion for UniFi gateways. It signs in to PIA,
   registers a fresh key pair with a server in each configured region, and rewrites the matching
   WireGuard **VPN Client** rows on the console through its local API, so a timer can keep the
@@ -97,6 +104,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- One PIA server refusing a key registration, or the public region list being refused, no longer signs
+  the user out. The app read any 401 or 403 as the session ending and deleted a valid token; it now
+  asks another server in the region first.
 - `--diagnose` no longer reports a self-signed **leaf** certificate as something that blocks the
   desktop app. It was written before the question was settled; the `windows-latest` CI leg has
   since proven that genuine Schannel accepts a `CA:FALSE` leaf as its own trust anchor when it is

@@ -3,7 +3,7 @@ title: Authentication Flow
 aliases: [Auth, Login]
 tags: [features, authentication]
 created: "2026-04-18"
-updated: "2026-08-19"
+updated: "2026-12-21"
 sources: []
 status: active
 confidence: high
@@ -26,12 +26,19 @@ The application exchanges the user's Private Internet Access credentials for a s
    page, produces a message about that rather than a parser error.
 5. **Persistence**: the username is remembered. The token is kept in memory unless the user ticks
    "Stay signed in", which is off by default; when ticked it is stored alongside its issue time.
+   On Windows, "Remember my password" additionally stores the login encrypted with DPAPI
+   (`core/login-vault.js`). It is a separate opt-in, off by default, and needs "Stay signed in".
 6. **Restore**: on the next launch a stored token is used only if it is under 23 hours old.
-   Otherwise it is deleted and the user is asked to sign in, with an explanation.
-7. **Expiry mid-session**: a 401 from any later request clears the token and returns to this screen
-   rather than surfacing a parse failure.
+   Otherwise it is deleted, and the app signs in again with the remembered password. Without one, or
+   if that fails, the user is asked to sign in, with an explanation. A failed renewal keeps the saved
+   password, so being offline at launch does not cost it; leaving the field blank retries with it.
+7. **Refusal mid-session**: keys are registered with one VPN server at a time, so a 401 or 403 from
+   one server does not end the session. `core/session.js` asks another server in the region, then
+   signs in again if the password was remembered. Only when none of that is possible does the app
+   clear the token and return to this screen. A refusal of the region list, which is public, never does.
 
-Signing out deletes the stored token and clears the opt-in; the username survives as a convenience.
+Signing out deletes the stored token and the saved password and clears the opt-in; the username
+survives as a convenience.
 
 ## External Connections
 - [[Frontend_Stack]]

@@ -79,10 +79,23 @@ export class PiaClient {
   /**
    * Fetch the list of regions offering WireGuard.
    *
+   * The list is public and no token is sent for it, so being refused says
+   * nothing about the session and must not read as one that ended.
+   *
    * @returns {Promise<import('./serverlist.js').Region[]>}
    */
   async fetchRegions() {
-    const { body } = await this.http.send({ url: SERVER_LIST_ENDPOINT });
+    let body;
+    try {
+      ({ body } = await this.http.send({ url: SERVER_LIST_ENDPOINT }));
+    } catch (err) {
+      if (err instanceof AppError && err.code === ErrorCode.AUTH) {
+        throw new AppError(ErrorCode.HTTP,
+          'Private Internet Access refused to send its list of regions. You are still signed in: try again shortly.',
+          { detail: err.detail });
+      }
+      throw err;
+    }
     const document = extractServerListJson(body);
     this.wireguardPort = wireGuardPort(document, WIREGUARD_PORT);
     return toRegions(document);

@@ -1,0 +1,2 @@
+# cmd.exe misreads labels and blocks in batch files with bare LF endings.
+*.cmd text eol=crlf

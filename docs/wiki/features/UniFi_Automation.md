@@ -200,6 +200,10 @@ Credentials travel in the environment, never on the command line, so they do not
 window title, the scroll buffer, or another user's process list. The launcher refuses to start
 with a clear message if Node is missing or either file is absent.
 
+**Simplest:** `Refresh UniFi Tunnels.cmd`, in the repository root, does the real refresh on a
+double-click. It uses the encrypted credentials described next and asks for them the first time. It
+needs only `pia-unifi-sync.json`, and there is no dry run: each tunnel drops briefly.
+
 ### From Windows, without a plaintext credentials file
 
 `scripts\pia-unifi-sync.ps1` does the same job with the credentials encrypted by **DPAPI** for your

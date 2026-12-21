@@ -3,7 +3,7 @@ title: Security Model
 aliases: [Security, Threat Model]
 tags: [architecture, security]
 created: "2026-08-19"
-updated: "2026-08-19"
+updated: "2026-12-21"
 sources: []
 status: active
 confidence: high
@@ -39,6 +39,15 @@ which could otherwise inject `--insecure` or a proxy without the app's knowledge
 
 Enforced by `test/curl.test.js`, which also reproduces the v1 escaping and asserts that it *does*
 execute an injected command — a guard that cannot detect the original bug is not a guard.
+
+### The second command
+
+Windows has one more: the DPAPI call behind "Remember my password", made through Windows PowerShell
+(`resources/js/core/login-vault.js`). It follows the same rule. Two constant commands, one to encrypt
+and one to decrypt, with the value on standard input as base64. PowerShell is named by its full path
+because `cmd.exe` searches the current directory first, and a planted `powershell.exe` beside the app
+would otherwise be handed the password. `test/guards.test.js` pins both commands and the list of files
+that may run anything; `test/login-vault.test.js` runs them against real DPAPI on the Windows CI job.
 
 ## 2. Certificates are verified, and failure is fatal
 
@@ -90,7 +99,7 @@ in the sources.
 
 | | |
 |---|---|
-| Password | Sent once over TLS in a request body. Never on a command line, never written to disk, cleared from the window after sign-in. |
+| Password | Sent over TLS in a request body. Never on a command line, cleared from the window after sign-in. Written to disk only on Windows, behind the "Remember my password" opt-in, as DPAPI ciphertext for the current account. Deleted on sign-out. |
 | Session token | In memory by default. Written to storage only behind the "Stay signed in" opt-in, with a recorded issue time; treated as expired after 23 hours and revalidated at startup. Deleted on sign-out. |
 | Private key | Generated locally, never transmitted. Only the public key is sent. |
 | Saved `.conf` | Written with owner-only permissions. If the platform refuses, the user is told rather than reassured. |

@@ -10,10 +10,12 @@ import qrcode from './vendor/qrcode.mjs';
 
 import { ErrorCode, toAppError } from './core/errors.js';
 import { HttpClient } from './core/http.js';
-import { PiaClient, isTokenExpired } from './core/pia.js';
+import { LoginVault } from './core/login-vault.js';
+import { PiaClient } from './core/pia.js';
 import { Prefs, groupByFavourite } from './core/prefs.js';
+import { Session } from './core/session.js';
 import { DNS_PRESETS, DEFAULT_DNS, CUSTOM_DNS, resolveDns } from './core/dns.js';
-import { findRegionById, pickServer } from './core/serverlist.js';
+import { findRegionById } from './core/serverlist.js';
 import { generateKeyPair, buildConfig, maskPrivateKey, configFileName } from './core/wireguard.js';
 import { CaCertFile, exec, storage, saveConfigFile, copyToClipboard } from './platform/neutralino.js';
 
@@ -39,6 +41,8 @@ const el = {
   username: $('username'),
   password: $('password'),
   staySignedIn: $('stay-signed-in'),
+  rememberField: $('remember-field'),
+  remember: $('remember-password'),
   loginBtn: $('login-btn'),
   loginError: $('login-error'),
 
@@ -76,11 +80,9 @@ const isWindows = typeof NL_OS === 'string' && NL_OS === 'Windows';
 const http = new HttpClient(exec, { tolerateUnknownRevocation: isWindows });
 const pia = new PiaClient(http, () => caCert.path);
 const prefs = new Prefs(storage);
+const session = new Session({ pia, prefs, vault: isWindows ? new LoginVault(exec) : null });
 
 const state = {
-  /** @type {string} in memory for the session; only written to disk on request */
-  token: '',
-  username: '',
   /** @type {import('./core/serverlist.js').Region[]} */
   regions: [],
   /** @type {string[]} */
@@ -117,8 +119,7 @@ async function start() {
 
   try {
     const { purgedToken } = await prefs.migrate();
-    state.username = await prefs.getUsername();
-    el.username.value = state.username;
+    el.username.value = await prefs.getUsername();
     el.staySignedIn.checked = await prefs.getStaySignedIn();
 
     await restoreDnsPreferences();
@@ -130,17 +131,26 @@ async function start() {
         'Please sign in again.');
     }
 
-    const stored = await prefs.getToken(isTokenExpired);
-    if (stored && stored.expired) {
-      showAlert(el.loginError, 'info', 'Your saved session had expired, so it was removed. Please sign in again.');
-    } else if (stored && stored.token) {
-      state.token = stored.token;
+    // Renewing a session is a round trip to PIA, so say that something is happening.
+    setBusy(el.loginBtn, true);
+    const restored = await session.restore();
+    if (restored.signedIn) {
       switchTo('config');
       await loadRegions();
       return;
     }
+
+    el.remember.checked = session.hasSavedLogin;
+    if (restored.error) {
+      showError(el.loginError, restored.error);
+    } else if (restored.expired) {
+      showAlert(el.loginError, 'info', 'Your saved session had expired, so it was removed. Please sign in again.');
+    }
   } catch (err) {
     showError(el.loginError, toAppError(err, 'Could not read your saved preferences.'));
+  } finally {
+    setBusy(el.loginBtn, false);
+    renderLoginOptions();
   }
 
   switchTo('login');
@@ -149,13 +159,28 @@ async function start() {
 
 // --- Sign in ---------------------------------------------------------------
 
+/** Keep the form honest about what is saved, and what can be. */
+function renderLoginOptions() {
+  el.rememberField.hidden = !session.canRemember;
+  // A remembered password exists to extend a stored session, so it needs one.
+  el.remember.disabled = !el.staySignedIn.checked;
+  if (!el.staySignedIn.checked) el.remember.checked = false;
+
+  const saved = session.canUseSavedLogin(el.username.value.trim());
+  el.password.required = !saved;
+  el.password.placeholder = saved ? 'Saved — leave blank to use it' : '••••••••';
+}
+
+el.staySignedIn.addEventListener('change', renderLoginOptions);
+el.username.addEventListener('input', renderLoginOptions);
+
 el.loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   const username = el.username.value.trim();
   const password = el.password.value;
 
-  if (!username || !password) {
+  if (!username || (!password && !session.canUseSavedLogin(username))) {
     showAlert(el.loginError, 'error', 'Enter both your username and password.');
     return;
   }
@@ -164,20 +189,19 @@ el.loginForm.addEventListener('submit', async (event) => {
   hide(el.loginError);
 
   try {
-    state.token = await pia.login(username, password);
-    state.username = username;
+    const { warning } = await session.signIn({
+      username,
+      password,
+      staySignedIn: el.staySignedIn.checked,
+      remember: el.remember.checked,
+    });
 
     // The password has done its job; do not leave it sitting in the DOM.
     el.password.value = '';
 
-    await prefs.setUsername(username);
-    await prefs.setStaySignedIn(el.staySignedIn.checked);
-    if (el.staySignedIn.checked) {
-      await prefs.setToken(state.token);
-    }
-
     switchTo('config');
     await loadRegions();
+    if (warning) showAlert(el.configNotice, 'info', warning.message);
   } catch (err) {
     showError(el.loginError, toAppError(err, 'Could not sign in.'));
   } finally {
@@ -186,7 +210,6 @@ el.loginForm.addEventListener('submit', async (event) => {
 });
 
 el.signOutBtn.addEventListener('click', async () => {
-  state.token = '';
   state.regions = [];
   state.selectedRegionId = '';
   state.generated = null;
@@ -201,11 +224,12 @@ el.signOutBtn.addEventListener('click', async () => {
   hide(el.loginError);
 
   try {
-    await prefs.signOut();
+    await session.signOut();
   } catch {
     // Nothing actionable: the in-memory token is already gone.
   }
 
+  renderLoginOptions();
   switchTo('login');
   el.password.focus();
 });
@@ -220,7 +244,7 @@ async function loadRegions() {
   hide(el.configError);
   hide(el.configNotice);
 
-  el.signedInAs.textContent = state.username ? `Signed in as ${state.username}` : '';
+  el.signedInAs.textContent = session.username ? `Signed in as ${session.username}` : '';
 
   try {
     state.regions = await pia.fetchRegions();
@@ -248,10 +272,6 @@ async function loadRegions() {
     el.regionSelect.disabled = true;
     el.generateBtn.disabled = true;
     showError(el.configError, appError);
-
-    if (appError.code === ErrorCode.AUTH) {
-      await forceReauthentication(appError.message);
-    }
   } finally {
     el.regionSelect.removeAttribute('aria-busy');
   }
@@ -412,10 +432,6 @@ el.generateBtn.addEventListener('click', async () => {
     showAlert(el.configError, 'error', 'Choose a region first.');
     return;
   }
-  if (!state.token) {
-    await forceReauthentication('Your session has expired. Please sign in again.');
-    return;
-  }
 
   setBusy(el.generateBtn, true);
   el.regionSelect.disabled = true;
@@ -425,9 +441,7 @@ el.generateBtn.addEventListener('click', async () => {
   try {
     const dns = resolveDns(el.dnsPreset.value, el.customDns.value);
     const keys = generateKeyPair(webCrypto);
-    const server = pickServer(region);
-
-    const peer = await pia.addKey({ token: state.token, publicKey: keys.publicKey, server });
+    const peer = await session.registerKey({ publicKey: keys.publicKey, region });
 
     state.generated = {
       config: buildConfig({ keys, peer, dns, regionName: region.name }),
@@ -611,12 +625,13 @@ function switchTo(name) {
 }
 
 async function forceReauthentication(message) {
-  state.token = '';
   try {
-    await prefs.clearToken();
+    await session.expire();
   } catch {
     // best effort
   }
+  el.remember.checked = session.hasSavedLogin;
+  renderLoginOptions();
   switchTo('login');
   showAlert(el.loginError, 'error', message);
   el.password.focus();

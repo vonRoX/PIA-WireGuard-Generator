@@ -18,6 +18,7 @@ import { X509Certificate } from 'node:crypto';
 
 import { PIA_CA_PEM, PIA_CA_SHA256 } from '../resources/js/core/pia-ca.js';
 import { TOKEN_ENDPOINT, SERVER_LIST_ENDPOINT } from '../resources/js/core/pia.js';
+import { PROTECT_COMMAND, UNPROTECT_COMMAND } from '../resources/js/core/login-vault.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_JS = join(ROOT, 'resources', 'js');
@@ -112,9 +113,44 @@ describe('nothing user-controlled reaches a shell', () => {
     }
   });
 
-  test('the only command the app can run is a constant', () => {
+  test('the only command the network layer can run is a constant', () => {
     const curl = readFileSync(join(APP_JS, 'core', 'curl.js'), 'utf8');
     assert.match(curl, /export const CURL_COMMAND = 'curl -q --config -';/);
+  });
+
+  test('the login vault runs only its two constant commands', () => {
+    const vault = stripComments(readFileSync(join(APP_JS, 'core', 'login-vault.js'), 'utf8'));
+    const invocations = [...vault.matchAll(/this\.exec\(([^,)]+)/g)].map(([, argument]) => argument.trim());
+
+    assert.deepEqual(invocations.sort(), ['PROTECT_COMMAND', 'UNPROTECT_COMMAND']);
+    for (const name of ['PROTECT_COMMAND', 'UNPROTECT_COMMAND']) {
+      const [, literal] = new RegExp(`export const ${name} = \`([^\`]*)\`;`).exec(vault) || [];
+      assert.ok(literal, `${name} must be a single literal`);
+      assert.doesNotMatch(literal, /\$\{/, `${name} must not interpolate anything`);
+    }
+  });
+
+  test('nothing else in the app calls exec', () => {
+    // `this.exec(` or a bare `exec(` — not `pattern.exec(`, which is a RegExp.
+    const callers = SOURCES
+      .filter((source) => /(?:this\.|(?<![.\w]))exec\(/.test(stripComments(source.text)))
+      .map((source) => source.rel);
+
+    assert.deepEqual(callers.sort(), [
+      'resources/js/core/http.js',
+      'resources/js/core/login-vault.js',
+      'resources/js/platform/neutralino.js', // where `exec` is defined
+    ]);
+  });
+
+  test('the vault commands name Windows PowerShell in full and quote cleanly under cmd.exe', () => {
+    for (const command of [PROTECT_COMMAND, UNPROTECT_COMMAND]) {
+      assert.match(command, /^%SystemRoot%\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe /,
+        'a bare name would let a powershell.exe in the current directory receive the password');
+      assert.equal(command.split('"').length - 1, 2, 'exactly one quoted argument');
+      assert.doesNotMatch(command.replace('%SystemRoot%', ''), /[%!^&|<>]/, 'cmd.exe gives these a meaning');
+      assert.match(command, /'CurrentUser'/, 'LocalMachine scope would let every account decrypt it');
+    }
   });
 });
 
@@ -169,6 +205,19 @@ describe('the app talks to nobody but PIA', () => {
     ]) {
       assert.ok(policy.includes(directive), `the policy is missing ${directive}`);
     }
+  });
+});
+
+describe('a password is only ever stored encrypted', () => {
+  test('nothing writes to the saved login but the vault\'s ciphertext', () => {
+    const writes = SOURCES.flatMap((source) =>
+      [...stripComments(source.text).matchAll(/setSavedLogin\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)(?!\s*\{)/g)]
+        .map(([, argument]) => `${source.rel}: ${argument}`));
+
+    assert.deepEqual(writes.sort(), [
+      "resources/js/core/session.js: ''",
+      'resources/js/core/session.js: await this.vault.seal({ username, password: secret })',
+    ]);
   });
 });
 

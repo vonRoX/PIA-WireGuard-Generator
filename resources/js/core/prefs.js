@@ -22,13 +22,20 @@ export const Keys = Object.freeze({
   STAY_SIGNED_IN: 'staySignedIn',
   AUTH_TOKEN: 'authToken',
   AUTH_TOKEN_ISSUED_AT: 'authTokenIssuedAt',
+  SAVED_LOGIN: 'savedLogin',
 });
 
 /** Keys written by v1 that carry no meaning under the v2 schema. */
 const V1_KEYS_TO_PURGE = ['selectedRegionIndex'];
 
-/** Everything that is, or could contain, a credential. */
-const CREDENTIAL_KEYS = [Keys.AUTH_TOKEN, Keys.AUTH_TOKEN_ISSUED_AT];
+/** A session token. These go when it runs out. */
+const TOKEN_KEYS = [Keys.AUTH_TOKEN, Keys.AUTH_TOKEN_ISSUED_AT];
+
+/**
+ * Everything that is, or could contain, a credential. These go when the user
+ * signs out. The saved login outlives a token on purpose: it is what replaces one.
+ */
+const CREDENTIAL_KEYS = [...TOKEN_KEYS, Keys.SAVED_LOGIN];
 
 export const MAX_FAVOURITES = 12;
 
@@ -119,9 +126,28 @@ export class Prefs {
     await this.storage.setItem(Keys.AUTH_TOKEN_ISSUED_AT, String(issuedAt));
   }
 
+  /** @returns {Promise<number>} epoch millis, or 0 when nothing was recorded */
+  async getTokenIssuedAt() {
+    return Number(await this.storage.getItem(Keys.AUTH_TOKEN_ISSUED_AT)) || 0;
+  }
+
   async clearToken() {
-    for (const key of CREDENTIAL_KEYS) {
+    for (const key of TOKEN_KEYS) {
       await this.storage.removeItem(key);
+    }
+  }
+
+  /** @returns {Promise<string>} ciphertext from {@link LoginVault}, or '' */
+  async getSavedLogin() {
+    return (await this.storage.getItem(Keys.SAVED_LOGIN)) || '';
+  }
+
+  /** @param {string} sealed ciphertext from {@link LoginVault} — never a password; '' to forget it */
+  async setSavedLogin(sealed) {
+    if (sealed) {
+      await this.storage.setItem(Keys.SAVED_LOGIN, sealed);
+    } else {
+      await this.storage.removeItem(Keys.SAVED_LOGIN);
     }
   }
 
@@ -189,7 +215,9 @@ export class Prefs {
 
   /** Forget everything tied to the signed-in account, keeping UI preferences. */
   async signOut() {
-    await this.clearToken();
+    for (const key of CREDENTIAL_KEYS) {
+      await this.storage.removeItem(key);
+    }
     await this.storage.setItem(Keys.STAY_SIGNED_IN, '0');
   }
 }

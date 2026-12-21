@@ -168,6 +168,98 @@ test.describe('staying signed in', () => {
   });
 });
 
+test.describe('remembering the password on Windows', () => {
+  const HOURS = 60 * 60 * 1000;
+
+  /** What a previous run left behind, with the token as old as the test needs. */
+  async function savedBy(page, boot, hoursAgo) {
+    await boot({ os: 'Windows' });
+    await page.getByLabel('Stay signed in').check();
+    await page.getByLabel('Remember my password').check();
+    await signIn(page);
+
+    const storage = await page.evaluate(() => Object.fromEntries(window.__STORAGE__));
+    return { ...storage, authTokenIssuedAt: String(Date.now() - hoursAgo * HOURS) };
+  }
+
+  test('is not offered where the password could not be encrypted', async ({ page, boot }) => {
+    await boot();
+    await expect(page.getByLabel('Remember my password')).toBeHidden();
+  });
+
+  test('is off by default, and needs "Stay signed in"', async ({ page, boot }) => {
+    await boot({ os: 'Windows' });
+    const remember = page.getByLabel('Remember my password');
+
+    await expect(remember).toBeVisible();
+    await expect(remember).not.toBeChecked();
+    await expect(remember).toBeDisabled();
+
+    await page.getByLabel('Stay signed in').check();
+    await remember.check();
+    await page.getByLabel('Stay signed in').uncheck();
+    await expect(remember).not.toBeChecked();
+  });
+
+  test('stores ciphertext, and runs nothing but constant commands', async ({ page, boot }) => {
+    await boot({ os: 'Windows' });
+    await page.getByLabel('Stay signed in').check();
+    await page.getByLabel('Remember my password').check();
+    await signIn(page, { password: 'hunter2 & whoami' });
+
+    const { storage, exec } = await page.evaluate(() => ({
+      storage: Object.fromEntries(window.__STORAGE__), exec: window.__CALLS__.exec,
+    }));
+    expect(storage.savedLogin).toBeTruthy();
+    expect(JSON.stringify(storage)).not.toContain('hunter2');
+    expect(Buffer.from(storage.savedLogin, 'base64').toString()).not.toContain('hunter2');
+    for (const { command } of exec) expect(command).not.toContain('hunter2');
+  });
+
+  test('a session that ran out renews itself at the next launch', async ({ page, boot }) => {
+    const storage = await savedBy(page, boot, 72);
+    await boot({ os: 'Windows', storage });
+
+    await expect(page.locator('#view-config')).toHaveClass(/is-active/);
+    await expect(page.getByText('Signed in as p1234567')).toBeVisible();
+  });
+
+  test('offline at launch, it can be retried without typing the password', async ({ page, boot }) => {
+    const storage = await savedBy(page, boot, 72);
+    await boot({
+      os: 'Windows',
+      storage,
+      responses: { token: [curlFails(6, 'curl: (6)'), curlOk({ token: 'renewed' })] },
+    });
+
+    await expect(page.locator('#login-error')).toContainText('Could not resolve the server address');
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('placeholder', /leave blank/);
+
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.locator('#view-config')).toHaveClass(/is-active/);
+  });
+
+  test('a password that could not be encrypted is not saved, and the user is told', async ({ page, boot }) => {
+    await boot({ os: 'Windows', dpapiFails: true });
+    await page.getByLabel('Stay signed in').check();
+    await page.getByLabel('Remember my password').check();
+    await signIn(page);
+
+    await expect(page.locator('#config-notice')).toContainText('was not saved');
+    const stored = await page.evaluate(() => Object.fromEntries(window.__STORAGE__));
+    expect(stored.savedLogin).toBeUndefined();
+  });
+
+  test('signing out forgets it', async ({ page, boot }) => {
+    await savedBy(page, boot, 0);
+    await page.getByRole('button', { name: 'Sign out' }).click();
+
+    const stored = await page.evaluate(() => Object.fromEntries(window.__STORAGE__));
+    expect(stored.savedLogin).toBeUndefined();
+    await expect(page.getByLabel('Password', { exact: true })).not.toHaveAttribute('placeholder', /leave blank/);
+  });
+});
+
 test.describe('choosing a region', () => {
   test('lists only regions with a verifiable WireGuard server', async ({ page, boot }) => {
     await boot();
